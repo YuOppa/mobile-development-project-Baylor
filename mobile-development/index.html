@@ -1,0 +1,52 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Drop Lab</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0b1425;color:#eef5ff;font:17px/1.5 system-ui}main{max-width:800px;margin:5vh auto;padding:20px}
+header{display:flex;align-items:center;justify-content:space-between}small{font:bold 13px monospace;color:#83d9dc;letter-spacing:2px}h1{font-size:clamp(38px,7vw,64px);letter-spacing:-2px;margin:4px 0}button{font:inherit;color:white;background:#213652;border:1px solid #537298;border-radius:24px;padding:6px 20px;cursor:pointer}
+canvas{display:block;width:100%;border-radius:18px;cursor:crosshair;touch-action:manipulation}p{color:#b9cce3}footer{font-size:14px;color:#9eb4ce;margin-top:22px}
+</style><main><small>MOBILE DEVELOPMENT</small><header><h1>Drop Lab</h1><button id="clear">Reset</button></header>
+<p>Tap anywhere on the board to drop a ball. Try timing a bounce off the rotating square. Each new contact adds a point to that side.</p>
+<canvas width="1440" height="900" tabindex="0" aria-label="Drop a ball with Space or tap the board"></canvas>
+<footer>Browser adaptation of a Drawn2Code and Lua prototype. The original used Corona SDK for physics and impact sounds.</footer></main>
+<script>
+const board=document.querySelector('canvas'), ctx=board.getContext('2d');
+ctx.scale(3,3);
+let balls=[], hits=[0,0], angle=0, last=performance.now();
+const speed=2.62, edge=39, radius=11;
+function drop(x){balls.push({x:Math.max(12,Math.min(468,x)),y:14,vx:0,vy:0,age:0});if(balls.length>60)balls.shift()}
+board.onpointerdown=e=>drop((e.clientX-board.getBoundingClientRect().left)*480/board.clientWidth);
+board.onkeydown=e=>{if(e.code==='Space'){e.preventDefault();drop(240)}};
+document.querySelector('button').onclick=()=>{balls=[];hits=[0,0];angle=0};
+function step(dt){
+ angle+=dt*speed;
+ const c=Math.cos(angle),s=Math.sin(angle);
+ for(const b of balls){
+  b.age+=dt;b.vy+=490*dt;b.x+=b.vx*dt;b.y+=b.vy*dt;
+  // Transform the ball to the rotating square's local coordinates.
+  const x=b.x-240,y=b.y-139,u=x*c+y*s,v=y*c-x*s;
+  const a=u-Math.max(-edge,Math.min(edge,u)),d=v-Math.max(-edge,Math.min(edge,v)),len=Math.hypot(a,d);
+  if(len>0 && len<radius){
+   const nx=(a*c-d*s)/len,ny=(a*s+d*c)/len;
+   b.x+=nx*(radius-len);b.y+=ny*(radius-len);
+   const approach=(b.vx+speed*y)*nx+(b.vy-speed*x)*ny;
+   if(approach<0){b.vx-=1.45*approach*nx;b.vy-=1.45*approach*ny}
+  }
+  if(b.y>=237 && b.vy>0){
+   if(!b.resting)hits[Number(b.x>=240)]++;
+   b.y=237;b.resting=b.vy<45;b.vy=b.resting?0:-b.vy*.32;b.vx*=.84;
+  }
+ }
+ balls=balls.filter(b=>b.age<5 && b.x>-12 && b.x<492);
+}
+function draw(t){
+ let time=Math.min(.05,(t-last)/1000);last=t;
+ while(time>0){const dt=Math.min(1/180,time);step(dt);time-=dt}
+ ctx.fillStyle='#142644';ctx.fillRect(0,0,480,300);
+ ctx.fillStyle='#2c4566';for(let x=12;x<480;x+=24)for(let y=12;y<248;y+=24)ctx.fillRect(x,y,1.5,1.5);
+ ctx.save();ctx.translate(240,139);ctx.rotate(angle);ctx.fillStyle='#5999fa';ctx.fillRect(-39,-39,78,78);ctx.fillStyle='#142644';ctx.beginPath();ctx.arc(0,0,7,0,Math.PI*2);ctx.fill();ctx.restore();
+ for(const b of balls){ctx.beginPath();ctx.arc(b.x,b.y,radius,0,Math.PI*2);ctx.fillStyle='#ffcd5a';ctx.fill()}
+ hits.forEach((n,i)=>{ctx.fillStyle=i?'#096953':'#af314b';ctx.fillRect(i*240,248,240,52);ctx.fillStyle='white';ctx.font='bold 17px system-ui';ctx.textAlign='center';ctx.fillText((i?'GREEN    ':'RED    ')+n,120+i*240,280)});
+ requestAnimationFrame(draw)
+}
+requestAnimationFrame(draw)
+</script></html>
